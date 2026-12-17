@@ -1,0 +1,40 @@
+pluginManagement {
+    repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+     
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'axonos-suite'
+
+ 
+def platforms = ['common', 'neoforge', 'fabric']
+
+ 
+ 
+def includePlatforms = { String projectPath, File dir ->
+    platforms.each { platform ->
+        if (new File(dir, "${platform}/build.gradle").isFile()) {
+            include "${projectPath}:${platform}"
+        }
+    }
+}
+
+ 
+includePlatforms(':core', file('core'))
+
+ 
+ 
+def modulesDir = file('modules')
+if (modulesDir.isDirectory()) {
+    modulesDir.listFiles()
+        .findAll { it.isDirectory() && !it.name.startsWith('.') }
+        .sort { it.name }
+        .each { moduleDir -> includePlatforms(":modules:${moduleDir.name}", moduleDir) }
+}
