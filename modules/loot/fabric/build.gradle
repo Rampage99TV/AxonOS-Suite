@@ -1,0 +1,11 @@
+ 
+
+dependencies {
+     
+    implementation project(':core:fabric')
+
+     
+    if (axonos_test_mods.toBoolean()) {
+        localRuntime "maven.modrinth:farmers-delight-refabricated:${test_farmers_delight_fabric_version}"
+    }
+}
