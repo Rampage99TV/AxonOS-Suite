@@ -1,0 +1,26 @@
+package it.axonos.keybinds.fabric;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import it.axonos.keybinds.platform.IKeybindPlatformHelper;
+import it.axonos.keybinds.platform.KeyNames;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+
+
+public final class FabricKeybindPlatformHelper implements IKeybindPlatformHelper {
+
+    @Override
+    public boolean isConflicting(KeyMapping a, InputConstants.Key keyA, KeyMapping b, InputConstants.Key keyB) {
+        return a != b && !KeyNames.isUnbound(keyA) && keyA.equals(keyB);
+    }
+
+    @Override
+    public InputConstants.Key getBoundKey(KeyMapping mapping) {
+        return KeyBindingHelper.getBoundKeyOf(mapping);
+    }
+
+    @Override
+    public String getFormattedKeyName(KeyMapping mapping) {
+        return mapping.getTranslatedKeyMessage().getString();
+    }
+}

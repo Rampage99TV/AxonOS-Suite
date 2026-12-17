@@ -1,0 +1,51 @@
+
+
+evaluationDependsOn(':core:neoforge')
+
+configurations {
+
+    testMods
+    runtimeClasspath.extendsFrom testMods
+}
+
+dependencies {
+
+    implementation project(':core:neoforge')
+
+
+    if (axonos_test_mods.toBoolean()) {
+        testMods "maven.modrinth:create:${test_create_version}"
+        testMods "maven.modrinth:mekanism:${test_mekanism_version}"
+        testMods "maven.modrinth:farmers-delight:${test_farmers_delight_neoforge_version}"
+    }
+
+
+    compileOnly("maven.modrinth:jei:${jei_neoforge_version}") { transitive = false }
+    compileOnly("maven.modrinth:rei:${rei_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:cloth-config:${cloth_config_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:architectury-api:${architectury_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:emi:${emi_version}+neoforge") { transitive = false }
+    switch (axonos_test_mods.toBoolean() ? test_recipe_viewer : 'none') {
+        case 'jei':
+            testMods "maven.modrinth:jei:${jei_neoforge_version}"
+            testMods("net.mezzdev.config:mezz_config-1.21.1-neoforge:${mezz_config_version}") { transitive = false }
+            break
+        case 'rei':
+            testMods "maven.modrinth:rei:${rei_version}+neoforge"
+            testMods "maven.modrinth:cloth-config:${cloth_config_version}+neoforge"
+            testMods "maven.modrinth:architectury-api:${architectury_version}+neoforge"
+            break
+        case 'emi':
+            testMods "maven.modrinth:emi:${emi_version}+neoforge"
+            break
+    }
+}
+
+neoForge {
+    mods {
+
+        axonos_core {
+            sourceSet project(':core:neoforge').sourceSets.main
+        }
+    }
+}

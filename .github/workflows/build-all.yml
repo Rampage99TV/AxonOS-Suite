@@ -1,0 +1,240 @@
+
+name: Build all versions
+
+on:
+  workflow_dispatch:
+    inputs:
+      core:
+        description: 'Build AxonOS Core'
+        type: boolean
+        default: true
+      keybinds:
+        description: 'Build AxonOS Keybinds'
+        type: boolean
+        default: true
+      loot:
+        description: 'Build AxonOS Loot'
+        type: boolean
+        default: true
+      recipes:
+        description: 'Build AxonOS Recipes'
+        type: boolean
+        default: true
+      minecraft:
+        description: 'Minecraft versions, comma separated (all, or e.g. 1.21.1, 26.1, 26.4)'
+        required: false
+        default: 'all'
+      loader:
+        description: 'Loader'
+        type: choice
+        options: [both, fabric, neoforge]
+        default: both
+      core_version:
+        description: 'AxonOS Core version (empty = keep the one in core/gradle.properties)'
+        required: false
+        default: ''
+      keybinds_version:
+        description: 'AxonOS Keybinds version (empty = keep)'
+        required: false
+        default: ''
+      loot_version:
+        description: 'AxonOS Loot version (empty = keep)'
+        required: false
+        default: ''
+      recipes_version:
+        description: 'AxonOS Recipes version (empty = keep)'
+        required: false
+        default: ''
+  push:
+    branches: [main, 'mc/**']
+    paths-ignore: ['**.md']
+  pull_request:
+    branches: [main, 'mc/**']
+    paths-ignore: ['**.md']
+
+env:
+  ALL_BRANCHES: 'main mc/26.1 mc/26.2 mc/26.3 mc/26.4'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.pick.outputs.targets }}
+      all: ${{ steps.pick.outputs.all }}
+    steps:
+      - id: pick
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.base_ref }}
+          MC: ${{ inputs.minecraft }}
+        run: |
+          case "$EVENT" in
+            workflow_dispatch)
+              branches=""
+              for v in $(echo "${MC:-all}" | tr ',;' '  '); do
+                case "$v" in
+                  all) branches="$ALL_BRANCHES" ;;
+                  1.21.1|main) branches="$branches main" ;;
+                  mc/*) branches="$branches $v" ;;
+                  *.*.*) branches="$branches mc/${v%.*}" ;;
+                  *) branches="$branches mc/$v" ;;
+                esac
+              done
+              for b in $branches; do
+                [[ " $ALL_BRANCHES " == *" $b "* ]] || { echo "::error::Unknown Minecraft version: ${b#mc/} (known: $ALL_BRANCHES)"; exit 1; }
+              done
+              targets=$(for b in $branches; do printf '{"ref":"%s","line":"%s"}\n' "$b" "$b"; done | jq -sc 'unique_by(.ref)')
+              all=true ;;
+            pull_request)
+              targets=$(jq -nc --arg r "$PR_SHA" --arg l "$PR_BASE" '[{ref:$r,line:$l}]')
+              all=false ;;
+            *)
+              targets=$(jq -nc --arg r "$GITHUB_REF_NAME" '[{ref:$r,line:$r}]')
+              all=false ;;
+          esac
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "all=$all" >> "$GITHUB_OUTPUT"
+          echo "$targets"
+
+  build:
+    needs: plan
+    name: build (${{ matrix.target.line }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.target.ref }}
+
+      - name: Read versions from gradle.properties
+        id: props
+        shell: bash
+        env:
+          LINE: ${{ matrix.target.line }}
+        run: |
+          prop() { grep -E "^$1=" gradle.properties | head -1 | cut -d= -f2- | tr -d '[:space:]'; }
+          if [[ "$LINE" == mc/* ]]; then label="${LINE#mc/}"; else label="$(prop minecraft_version)"; fi
+          echo "java=$(prop java_version)" >> "$GITHUB_OUTPUT"
+          echo "mc=$label" >> "$GITHUB_OUTPUT"
+          echo "$LINE: Minecraft $label, Java $(prop java_version)"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ steps.props.outputs.java }}
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build
+        shell: bash
+        env:
+          V_CORE: ${{ inputs.core_version }}
+          V_KEYBINDS: ${{ inputs.keybinds_version }}
+          V_LOOT: ${{ inputs.loot_version }}
+          V_RECIPES: ${{ inputs.recipes_version }}
+          EVENT: ${{ github.event_name }}
+          SEL_CORE: ${{ inputs.core }}
+          SEL_KEYBINDS: ${{ inputs.keybinds }}
+          SEL_LOOT: ${{ inputs.loot }}
+          SEL_RECIPES: ${{ inputs.recipes }}
+          LOADER: ${{ inputs.loader }}
+        run: |
+          args=()
+          add() {
+            [ -z "$2" ] && return
+            [[ "$2" =~ ^[0-9A-Za-z.+_]+$ ]] || { echo "Invalid version for $1: $2"; exit 1; }
+            args+=("-P$1_version=$2")
+          }
+          add axonos_core "$V_CORE"
+          add axonos_keybinds "$V_KEYBINDS"
+          add axonos_loot "$V_LOOT"
+          add axonos_recipes "$V_RECIPES"
+          echo "Version overrides: ${args[*]:-none}"
+
+          if [ "$EVENT" != workflow_dispatch ]; then
+            ./gradlew build --stacktrace "${args[@]}"
+            exit 0
+          fi
+
+          loaders="fabric neoforge"
+          [ "$LOADER" = fabric ] && loaders=fabric
+          [ "$LOADER" = neoforge ] && loaders=neoforge
+          tasks=()
+          pick() {
+            [ "$1" = true ] || return 0
+            [ -d "$3" ] || { echo "::warning::$3 does not exist on this branch, skipped"; return 0; }
+            [ -f "$3/common/build.gradle" ] && tasks+=("$2:common:build")
+            for l in $loaders; do [ -f "$3/$l/build.gradle" ] && tasks+=("$2:$l:build"); done
+            return 0
+          }
+          pick "$SEL_CORE" :core core
+          pick "$SEL_KEYBINDS" :modules:keybinds modules/keybinds
+          pick "$SEL_LOOT" :modules:loot modules/loot
+          pick "$SEL_RECIPES" :modules:recipes modules/recipes
+          [ ${#tasks[@]} -gt 0 ] || { echo "::error::No mod selected"; exit 1; }
+          echo "Tasks: ${tasks[*]}"
+          ./gradlew "${tasks[@]}" --stacktrace "${args[@]}"
+
+      - name: Collect jars
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          SEL_CORE: ${{ inputs.core }}
+          SEL_KEYBINDS: ${{ inputs.keybinds }}
+          SEL_LOOT: ${{ inputs.loot }}
+          SEL_RECIPES: ${{ inputs.recipes }}
+          LOADER: ${{ inputs.loader }}
+        run: |
+          mkdir -p dist
+          label='${{ steps.props.outputs.mc }}'
+          dirs=(core modules)
+          loaders='fabric|neoforge'
+          if [ "$EVENT" = workflow_dispatch ]; then
+            dirs=()
+            [ "$SEL_CORE" = true ] && dirs+=(core)
+            [ "$SEL_KEYBINDS" = true ] && [ -d modules/keybinds ] && dirs+=(modules/keybinds)
+            [ "$SEL_LOOT" = true ] && [ -d modules/loot ] && dirs+=(modules/loot)
+            [ "$SEL_RECIPES" = true ] && [ -d modules/recipes ] && dirs+=(modules/recipes)
+            [ "$LOADER" = fabric ] && loaders=fabric
+            [ "$LOADER" = neoforge ] && loaders=neoforge
+          fi
+          find "${dirs[@]}" -regextype posix-extended -path '*/build/libs/*.jar' -regex ".*/($loaders)/build/libs/.*" \
+            ! -name '*-sources.jar' ! -name '*-dev*.jar' -print0 |
+            while IFS= read -r -d '' jar; do
+              base="$(basename "$jar" .jar)"
+              cp "$jar" "dist/${base%-*}-mc${label}-${base##*-}.jar"
+            done
+          ls -l dist
+          test -n "$(ls dist)"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: axonos-mc${{ steps.props.outputs.mc }}
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+  bundle:
+    needs: [plan, build]
+    if: ${{ always() && needs.plan.outputs.all == 'true' && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@v5
+        with:
+          name: axonos-all-versions
+          pattern: axonos-mc*
+          separate-directories: true
+          retention-days: 30

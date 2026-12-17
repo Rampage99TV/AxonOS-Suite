@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "it.axonos.recipes.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "axonos_recipes.refmap.json",
+  "mixins": [
+    "RecipeManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

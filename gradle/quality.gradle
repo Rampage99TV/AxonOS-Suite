@@ -1,0 +1,330 @@
+
+
+
+
+
+
+
+
+import groovy.json.JsonSlurper
+
+def qualityCheck = tasks.register('qualityCheck') {
+    group = 'verification'
+    description = 'Checks localization, resource ids, mod metadata, module isolation and documentation links.'
+
+    def root = rootProject.projectDir
+    def sourceRoots = [new File(root, 'core')] + (new File(root, 'modules').listFiles()?.findAll { it.isDirectory() } ?: [])
+    inputs.files(fileTree(root) {
+        include 'core/**/src/**', 'modules/**/src/**', '**/*.md', 'gradle/quality.gradle'
+        exclude '**/build/**', '**/.gradle/**', '**/run/**', '**/runs/**', 'promo-capture/**'
+    })
+    def marker = layout.buildDirectory.file('quality/qualityCheck.ok')
+    outputs.file(marker)
+
+    doLast {
+        List<String> errors = []
+        List<String> warnings = []
+        def rel = { File f -> root.toPath().relativize(f.toPath()).toString().replace('\\', '/') }
+        def slurper = new JsonSlurper()
+        def srcFiles = { File dir, String pattern ->
+            dir.exists() ? fileTree(dir) { include pattern; exclude '**/build/**' }.files.sort() : []
+        }
+
+
+
+        sourceRoots.each { mod ->
+            srcFiles(mod, '**/src/main/resources/assets/**').each { File f ->
+                checkResourcePath(rel(f), 'assets', errors)
+            }
+            srcFiles(mod, '**/src/main/resources/data/**').each { File f ->
+                checkResourcePath(rel(f), 'data', errors)
+            }
+        }
+
+
+        sourceRoots.each { mod ->
+            srcFiles(mod, '**/src/main/resources/**/*.json').each { File f ->
+                try {
+                    slurper.parse(f)
+                } catch (Exception e) {
+                    errors << "${rel(f)}: invalid JSON (${e.message?.readLines()?.first()})"
+                }
+            }
+        }
+
+
+
+
+        sourceRoots.each { mod ->
+            def langFiles = srcFiles(mod, '**/src/main/resources/assets/*/lang/*.json')
+            Map<String, Set<String>> keysByLocale = [:].withDefault { new TreeSet<String>() }
+            langFiles.each { File f ->
+                def seen = new HashSet<String>()
+                f.eachLine('UTF-8') { line, n ->
+                    def m = line =~ /^\s*"((?:[^"\\]|\\.)+)"\s*:/
+                    if (m.find() && !seen.add(m.group(1))) {
+                        errors << "${rel(f)}:${n}: duplicate translation key '${m.group(1)}'"
+                    }
+                }
+                def parsed
+                try {
+                    parsed = slurper.parse(f)
+                } catch (Exception ignored) {
+                    return
+                }
+                if (!(parsed instanceof Map)) {
+                    errors << "${rel(f)}: a lang file must be a flat JSON object"
+                    return
+                }
+                parsed.each { k, v ->
+                    if (!(v instanceof String)) {
+                        errors << "${rel(f)}: value of '${k}' must be a string"
+                    } else if (v.trim().isEmpty()) {
+                        errors << "${rel(f)}: value of '${k}' is empty"
+                    }
+                }
+                keysByLocale[f.name - '.json'].addAll(parsed.keySet() as Set<String>)
+            }
+            def english = keysByLocale['en_us']
+            keysByLocale.findAll { it.key != 'en_us' }.each { locale, keys ->
+                (keys - english).each { warnings << "${rel(mod)}: ${locale}.json has key '${it}' that en_us.json lacks" }
+            }
+            srcFiles(mod, '**/src/main/java/**/*.java').each { File f ->
+                def text = f.getText('UTF-8')
+                def matcher = text =~ /(?:Component\.translatable|new KeyMapping)\(\s*"([^"]+)"/
+                while (matcher.find()) {
+                    def key = matcher.group(1)
+                    if (key.contains('axonos') && !english.contains(key)) {
+                        errors << "${rel(f)}: translation key '${key}' is missing from en_us.json"
+                    }
+                }
+                def category = text =~ /"(key\.categories\.axonos[^"]*)"/
+                while (category.find()) {
+                    if (!english.contains(category.group(1))) {
+                        errors << "${rel(f)}: key category '${category.group(1)}' is missing from en_us.json"
+                    }
+                }
+            }
+        }
+
+
+
+        sourceRoots.each { mod ->
+            def commonRes = new File(mod, 'common/src/main/resources')
+            if (!commonRes.exists()) {
+                return
+            }
+            def commonPaths = fileTree(commonRes).files.collect { commonRes.toPath().relativize(it.toPath()).toString().replace('\\', '/') } as Set
+            ['neoforge', 'fabric'].each { platform ->
+                def res = new File(mod, "${platform}/src/main/resources")
+                if (res.exists()) {
+                    fileTree(res).files.each { File f ->
+                        def path = res.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+                        if (commonPaths.contains(path)) {
+                            errors << "${rel(f)}: duplicates ${rel(new File(commonRes, path))} (both end up in the ${platform} jar)"
+                        }
+                    }
+                }
+            }
+        }
+
+        Map<String, String> namespaceOwner = [:]
+        sourceRoots.each { mod ->
+            ['assets', 'data'].each { kind ->
+                fileTree(mod) { include "**/src/main/resources/${kind}/*/**"; exclude '**/build/**' }.files.each { File f ->
+                    def m = rel(f) =~ /src\/main\/resources\/${kind}\/([^\/]+)\//
+                    if (m.find()) {
+                        def ns = m.group(1)
+                        if (ns == 'minecraft' || ns == 'c') {
+                            return
+                        }
+                        def owner = namespaceOwner.putIfAbsent("${kind}/${ns}".toString(), rel(mod))
+                        if (owner != null && owner != rel(mod)) {
+                            errors << "${rel(f)}: ${kind} namespace '${ns}' is also used by ${owner}"
+                        }
+                    }
+                }
+            }
+        }
+
+
+        sourceRoots.each { mod ->
+            def javaSources = srcFiles(mod, '**/src/main/java/**/*.java').collect { rel(it) }
+            def classExists = { String fqcn ->
+                def path = fqcn.replace('.', '/') + '.java'
+                javaSources.any { it.endsWith('/src/main/java/' + path) }
+            }
+            def fabricJson = new File(mod, 'fabric/src/main/resources/fabric.mod.json')
+            if (fabricJson.exists()) {
+                def json
+                try {
+                    json = slurper.parse(fabricJson)
+                } catch (Exception ignored) {
+                    return
+                }
+                ['id', 'version', 'name', 'description', 'license', 'environment', 'depends'].each { field ->
+                    if (json[field] == null) {
+                        errors << "${rel(fabricJson)}: missing '${field}'"
+                    }
+                }
+                json.entrypoints?.each { point, classes ->
+                    classes.each { entry ->
+                        def cls = entry instanceof Map ? entry.value : entry
+                        if (!classExists(cls.toString())) {
+                            errors << "${rel(fabricJson)}: ${point} entrypoint class ${cls} not found"
+                        }
+                    }
+                }
+                json.mixins?.each { mixin ->
+                    def name = mixin instanceof Map ? mixin.config : mixin
+                    if (!new File(mod, "fabric/src/main/resources/${name}").exists()) {
+                        errors << "${rel(fabricJson)}: mixin config ${name} not found"
+                    }
+                }
+            }
+            def toml = new File(mod, 'neoforge/src/main/resources/META-INF/neoforge.mods.toml')
+            if (toml.exists()) {
+                def text = toml.getText('UTF-8')
+                ['modId', 'version', 'displayName', 'description', 'license'].each { field ->
+                    if (!(text =~ /(?m)^\s*${field}\s*=/).find()) {
+                        errors << "${rel(toml)}: missing '${field}'"
+                    }
+                }
+                def mixins = text =~ /config\s*=\s*"([^"]+)"/
+                while (mixins.find()) {
+                    if (!new File(mod, "neoforge/src/main/resources/${mixins.group(1)}").exists()) {
+                        errors << "${rel(toml)}: mixin config ${mixins.group(1)} not found"
+                    }
+                }
+            } else if (new File(mod, 'neoforge/src/main/resources/META-INF/mods.toml').exists()) {
+                errors << "${rel(mod)}: uses legacy META-INF/mods.toml instead of neoforge.mods.toml"
+            }
+            srcFiles(mod, '**/src/main/resources/*.mixins.json').each { File f ->
+                def json
+                try {
+                    json = slurper.parse(f)
+                } catch (Exception ignored) {
+                    return
+                }
+                def pkg = json.package
+                ((json.mixins ?: []) + (json.client ?: []) + (json.server ?: [])).each { name ->
+                    if (!classExists("${pkg}.${name}")) {
+                        errors << "${rel(f)}: mixin class ${pkg}.${name} not found"
+                    }
+                }
+            }
+        }
+
+
+        def moduleNames = (new File(root, 'modules').listFiles()?.findAll { it.isDirectory() }*.name ?: []) as Set
+        sourceRoots.each { mod ->
+            def owner = mod.name == 'core' ? 'core' : mod.name
+            srcFiles(mod, '**/src/**/*.java').each { File f ->
+                def path = rel(f)
+                f.eachLine('UTF-8') { line, n ->
+                    def imp = line =~ /^\s*import\s+(?:static\s+)?([\w.]+)/
+                    if (!imp.find()) {
+                        return
+                    }
+                    def name = imp.group(1)
+                    if (path.contains('/common/src/') && (name.startsWith('net.neoforged.') || name.startsWith('net.fabricmc.'))) {
+                        errors << "${path}:${n}: loader import ${name} in a common source set"
+                    }
+                    def target = name =~ /^it\.axonos\.(\w+)\./
+                    if (target.find()) {
+                        def other = target.group(1)
+                        if (owner == 'core' && moduleNames.contains(other)) {
+                            errors << "${path}:${n}: core must not import module class ${name}"
+                        } else if (owner != 'core' && other != owner && moduleNames.contains(other)) {
+                            errors << "${path}:${n}: module '${owner}' must not import '${other}' (${name})"
+                        } else if (owner != 'core' && name.startsWith('it.axonos.core.internal.')) {
+                            errors << "${path}:${n}: modules must not import core internals (${name})"
+                        }
+                    }
+                }
+            }
+        }
+
+
+        sourceRoots.findAll { it.name != 'core' }.each { mod ->
+            srcFiles(mod, '**/src/main/java/**/client/**/*.java').each { File f ->
+                def text = f.getText('UTF-8')
+                if (text.contains('plainSubstrByWidth')) {
+                    errors << "${rel(f)}: plainSubstrByWidth cuts text without '...'; use AxonDrawHelper.ellipsize / drawFittedText"
+                }
+                def colors = (text =~ /0x[0-9A-Fa-f]{8}/).size()
+                if (colors > 0) {
+                    warnings << "${rel(f)}: ${colors} hard-coded ARGB color(s); use AxonTheme tokens"
+                }
+                def raw = (text =~ /\b(?:graphics|guiGraphics|g)\.(?:fill|drawString|blit|blitSprite|renderOutline)\(/).size()
+                if (raw > 0) {
+                    warnings << "${rel(f)}: ${raw} direct GuiGraphics draw call(s); use AxonDrawHelper"
+                }
+            }
+        }
+
+
+        def markdown = fileTree(root) {
+            include '**/*.md'
+            exclude '**/build/**', '**/.gradle/**', 'promo-capture/**', '**/run/**', '**/runs/**', '**/node_modules/**'
+        }.files.sort()
+        markdown.each { File f ->
+            def inFence = false
+            f.eachLine('UTF-8') { line, n ->
+                if (line.trim().startsWith('```')) {
+                    inFence = !inFence
+                    return
+                }
+                if (inFence) {
+                    return
+                }
+                def links = line =~ /\]\(([^)\s]+)\)/
+                while (links.find()) {
+                    def target = links.group(1)
+                    if (target ==~ /^(https?:|mailto:|#).*/) {
+                        continue
+                    }
+                    def file = target.split('#')[0]
+                    def resolved = new File(f.parentFile, java.net.URLDecoder.decode(file.split(':')[0], 'UTF-8'))
+                    if (!resolved.exists()) {
+                        errors << "${rel(f)}:${n}: broken link '${target}'"
+                    }
+                }
+            }
+        }
+
+
+        def strict = (findProperty('axonos_strict_quality') ?: 'false').toString().toBoolean()
+        warnings.unique().each { logger.warn("quality warning: ${it}") }
+        errors.unique().each { logger.error("quality error: ${it}") }
+        if (strict) {
+            errors.addAll(warnings)
+        }
+        if (!errors.isEmpty()) {
+            throw new GradleException("qualityCheck found ${errors.unique().size()} problem(s); see the lines above and docs/quality/QUALITY_GATES.md")
+        }
+        logger.lifecycle("qualityCheck passed (${warnings.unique().size()} warning(s) of known debt)")
+        def out = marker.get().asFile
+        out.parentFile.mkdirs()
+        out.text = "ok\n"
+    }
+}
+
+tasks.named('check') {
+    dependsOn qualityCheck
+}
+
+
+static void checkResourcePath(String relPath, String kind, List<String> errors) {
+    def m = relPath =~ /src\/main\/resources\/${kind}\/(.+)$/
+    if (!m.find()) {
+        return
+    }
+    def parts = m.group(1).split('/', 2)
+    if (!(parts[0] ==~ /[a-z0-9_.-]+/)) {
+        errors << "${relPath}: namespace '${parts[0]}' must match [a-z0-9_.-]".toString()
+    }
+    if (parts.length > 1 && !(parts[1] ==~ /[a-z0-9\/._-]+/)) {
+        errors << "${relPath}: path '${parts[1]}' must match [a-z0-9/._-] (lower case, no spaces)".toString()
+    }
+}

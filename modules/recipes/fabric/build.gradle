@@ -1,0 +1,42 @@
+
+
+dependencies {
+
+    implementation project(path: ':core:fabric', configuration: 'namedElements')
+
+
+
+    if (axonos_test_mods.toBoolean()) {
+        modLocalRuntime "maven.modrinth:reborncore:${test_reborncore_version}"
+        modLocalRuntime "maven.modrinth:techreborn:${test_techreborn_version}"
+        modLocalRuntime "maven.modrinth:farmers-delight-refabricated:${test_farmers_delight_fabric_version}"
+    }
+
+
+    modCompileOnly("maven.modrinth:jei:${jei_fabric_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:rei:${rei_version}+fabric") { transitive = false }
+    modCompileOnly("maven.modrinth:cloth-config:${cloth_config_version}+fabric") { transitive = false }
+    modCompileOnly("maven.modrinth:architectury-api:${architectury_version}+fabric") { transitive = false }
+    modCompileOnly("maven.modrinth:emi:${emi_version}+fabric") { transitive = false }
+    compileOnly 'me.shedaniel.cloth:basic-math:0.6.1'
+    switch (axonos_test_mods.toBoolean() ? test_recipe_viewer : 'none') {
+        case 'jei':
+            modLocalRuntime "maven.modrinth:jei:${jei_fabric_version}"
+            break
+        case 'rei':
+            modLocalRuntime "maven.modrinth:rei:${rei_version}+fabric"
+            modLocalRuntime "maven.modrinth:cloth-config:${cloth_config_version}+fabric"
+            modLocalRuntime "maven.modrinth:architectury-api:${architectury_version}+fabric"
+            break
+        case 'emi':
+            modLocalRuntime "maven.modrinth:emi:${emi_version}+fabric"
+            break
+    }
+}
+
+loom {
+    mixin {
+
+        defaultRefmapName = 'axonos_recipes.refmap.json'
+    }
+}

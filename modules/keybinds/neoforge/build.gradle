@@ -1,0 +1,29 @@
+
+
+evaluationDependsOn(':core:neoforge')
+
+configurations {
+
+    testMods
+    runtimeClasspath.extendsFrom testMods
+}
+
+dependencies {
+
+    implementation project(':core:neoforge')
+
+
+    if (axonos_test_mods.toBoolean()) {
+        testMods "maven.modrinth:controlling:${test_controlling_neoforge_version}"
+        testMods "maven.modrinth:searchables:${test_searchables_neoforge_version}"
+    }
+}
+
+neoForge {
+    mods {
+
+        axonos_core {
+            sourceSet project(':core:neoforge').sourceSets.main
+        }
+    }
+}

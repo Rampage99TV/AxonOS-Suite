@@ -1,0 +1,223 @@
+
+
+
+
+
+
+
+
+
+
+
+plugins {
+
+    id 'base'
+    id 'net.neoforged.moddev' version '2.0.150' apply false
+    id 'fabric-loom' version '1.11.8' apply false
+}
+
+
+
+apply from: 'gradle/quality.gradle'
+
+def platformNames = ['common', 'neoforge', 'fabric']
+
+subprojects { Project sub ->
+    if (!(sub.name in platformNames)) {
+        return
+    }
+
+    def commonPath = "${sub.parent.path}:common"
+    def platform = sub.name
+
+
+    switch (platform) {
+        case 'common':
+        case 'neoforge':
+            apply plugin: 'net.neoforged.moddev'
+            break
+        case 'fabric':
+            apply plugin: 'fabric-loom'
+            break
+    }
+    apply plugin: 'java-library'
+
+
+
+
+
+    group = "${rootProject.group}.${sub.parent.name}"
+
+
+    def modVersion = (sub.findProperty("${mod_id}_version") ?: mod_version).toString()
+
+    def coreVersion = (sub.findProperty('axonos_core_version') ?: rootProject.project(':core').property('mod_version')).toString()
+    version = modVersion
+    base {
+        archivesName = "${mod_id}-${platform}"
+    }
+
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+        withSourcesJar()
+    }
+
+    repositories {
+        mavenCentral()
+        maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+
+        exclusiveContent {
+            forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup 'maven.modrinth' }
+        }
+
+        exclusiveContent {
+            forRepository { maven { name = 'BlameJared'; url = 'https://maven.blamejared.com/' } }
+            filter { includeGroup 'net.mezzdev.config' }
+        }
+
+        exclusiveContent {
+            forRepository { maven { name = 'Shedaniel'; url = 'https://maven.shedaniel.me/' } }
+            filter { includeGroup 'me.shedaniel.cloth' }
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = java_version as int
+    }
+
+    tasks.named('jar', Jar) {
+        manifest {
+            attributes([
+                'Specification-Title'   : mod_id,
+                'Specification-Vendor'  : mod_authors,
+                'Specification-Version' : version,
+                'Implementation-Title'  : "${mod_name} (${platform})",
+                'Implementation-Version': version,
+                'Implementation-Vendor' : mod_authors,
+                'Built-On-Minecraft'    : minecraft_version
+            ])
+        }
+    }
+
+
+    def expandProps = [
+        mod_id                       : mod_id,
+        mod_name                     : mod_name,
+        mod_description              : mod_description,
+        mod_version                  : modVersion,
+        core_version                 : coreVersion,
+        mod_authors                  : mod_authors,
+        mod_license                  : mod_license,
+        minecraft_version            : minecraft_version,
+        minecraft_version_range      : minecraft_version_range,
+        java_version                 : java_version,
+        neoforge_version_range       : neoforge_version_range,
+        neoforge_loader_version_range: neoforge_loader_version_range,
+        fabric_loader_version        : fabric_loader_version
+    ]
+
+    tasks.named('processResources', ProcessResources) {
+        inputs.properties(expandProps)
+        filesMatching(['META-INF/neoforge.mods.toml', 'fabric.mod.json']) {
+            expand(expandProps)
+        }
+    }
+
+
+    if (platform == 'common') {
+        neoForge {
+            neoFormVersion = neo_form_version
+        }
+
+
+        configurations {
+            commonJava { canBeResolved = false; canBeConsumed = true }
+            commonResources { canBeResolved = false; canBeConsumed = true }
+        }
+        artifacts {
+            commonJava sourceSets.main.java.sourceDirectories.singleFile
+            commonResources sourceSets.main.resources.sourceDirectories.singleFile
+        }
+        return
+    }
+
+
+    configurations {
+        commonJava { canBeResolved = true; canBeConsumed = false }
+        commonResources { canBeResolved = true; canBeConsumed = false }
+    }
+
+    dependencies {
+        compileOnly project(commonPath)
+        commonJava project(path: commonPath, configuration: 'commonJava')
+        commonResources project(path: commonPath, configuration: 'commonResources')
+    }
+
+    tasks.named('compileJava', JavaCompile) {
+        dependsOn configurations.commonJava
+        source configurations.commonJava
+    }
+    tasks.named('processResources', ProcessResources) {
+        dependsOn configurations.commonResources
+        from configurations.commonResources
+    }
+    tasks.named('sourcesJar', Jar) {
+        dependsOn configurations.commonJava, configurations.commonResources
+        from configurations.commonJava
+        from configurations.commonResources
+    }
+    tasks.named('javadoc', Javadoc) {
+        dependsOn configurations.commonJava
+        source configurations.commonJava
+    }
+
+    if (platform == 'neoforge') {
+        neoForge {
+            version = neoforge_version
+
+            runs {
+                configureEach {
+                    systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+                    ideName = "NeoForge ${it.name.capitalize()} (${sub.path})"
+                }
+                client { client() }
+                server { server() }
+            }
+
+            mods {
+                "${mod_id}" {
+                    sourceSet sourceSets.main
+                }
+            }
+        }
+    }
+
+    if (platform == 'fabric') {
+        dependencies {
+            minecraft "com.mojang:minecraft:${minecraft_version}"
+            mappings loom.officialMojangMappings()
+            modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+            modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+        }
+
+        loom {
+            runs {
+                client {
+                    client()
+                    configName = "Fabric Client (${sub.path})"
+                    ideConfigGenerated true
+                    runDir 'runs/client'
+                }
+                server {
+                    server()
+                    configName = "Fabric Server (${sub.path})"
+                    ideConfigGenerated true
+                    runDir 'runs/server'
+                }
+            }
+        }
+    }
+}
