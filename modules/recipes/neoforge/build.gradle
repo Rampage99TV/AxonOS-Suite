@@ -1,0 +1,39 @@
+ 
+
+evaluationDependsOn(':core:neoforge')
+
+configurations {
+     
+    testMods
+    runtimeClasspath.extendsFrom testMods
+}
+
+dependencies {
+     
+    implementation project(':core:neoforge')
+
+     
+    if (axonos_test_mods.toBoolean()) {
+        testMods "maven.modrinth:create:${test_create_version}"
+        testMods "maven.modrinth:mekanism:${test_mekanism_version}"
+        testMods "maven.modrinth:farmers-delight:${test_farmers_delight_neoforge_version}"
+    }
+
+     
+    compileOnly("maven.modrinth:jei:${jei_neoforge_version}") { transitive = false }
+    switch (test_recipe_viewer) {
+        case 'jei':
+            testMods "maven.modrinth:jei:${jei_neoforge_version}"
+            testMods "maven.modrinth:mezzconfig:${mezz_config_neoforge_version}"
+            break
+    }
+}
+
+neoForge {
+    mods {
+         
+        axonos_core {
+            sourceSet project(':core:neoforge').sourceSets.main
+        }
+    }
+}
