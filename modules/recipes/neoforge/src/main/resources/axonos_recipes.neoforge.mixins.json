@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "it.axonos.recipes.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "RecipeFilesMixin",
+    "RecipeLoadFallbackMixin",
+    "RecipeManagerMixin",
+    "RegistryLoadTaskMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

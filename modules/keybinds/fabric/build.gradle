@@ -1,0 +1,18 @@
+ 
+
+dependencies {
+     
+    implementation project(':core:fabric')
+
+    compileOnly("maven.modrinth:malilib:${malilib_version}") { transitive = false }
+
+     
+    if (axonos_test_mods.toBoolean()) {
+        localRuntime "maven.modrinth:controlling:${test_controlling_fabric_version}"
+        localRuntime "maven.modrinth:searchables:${test_searchables_fabric_version}"
+        localRuntime "maven.modrinth:malilib:${malilib_version}"
+        localRuntime "maven.modrinth:tweakeroo:${test_tweakeroo_version}"
+        localRuntime "maven.modrinth:minihud:${test_minihud_version}"
+    }
+}
+

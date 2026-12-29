@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "license": "${mod_license}",
+  "icon": "axonos_keybinds_icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["it.axonos.keybinds.fabric.AxonKeybindsFabric"]
+  },
+  "mixins": ["axonos_keybinds.fabric.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "${fabric_minecraft_range}",
+    "java": ">=${java_version}",
+    "fabric-api": "*",
+    "axonos_core": ">=${core_version}"
+  }
+}

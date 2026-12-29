@@ -1,0 +1,25 @@
+dependencies {
+
+    implementation project(':core:fabric')
+
+    if (axonos_test_mods.toBoolean()) {
+        test_mods_fabric.split(',').each { localRuntime "maven.modrinth:${it}" }
+    }
+
+    compileOnly("maven.modrinth:jei:${jei_fabric_version}") { transitive = false }
+    compileOnly("maven.modrinth:rei:${rei_version}+fabric") { transitive = false }
+    compileOnly("maven.modrinth:cloth-config:${cloth_config_version}+fabric") { transitive = false }
+    compileOnly("maven.modrinth:architectury-api:${architectury_version}+fabric") { transitive = false }
+    compileOnly 'me.shedaniel.cloth:basic-math:0.6.1'
+    switch (axonos_test_mods.toBoolean() ? test_recipe_viewer : 'none') {
+        case 'jei':
+            localRuntime "maven.modrinth:jei:${jei_fabric_version}"
+            localRuntime "maven.modrinth:mezzconfig:${mezz_config_fabric_version}"
+            break
+        case 'rei':
+            localRuntime "maven.modrinth:rei:${rei_version}+fabric"
+            localRuntime "maven.modrinth:cloth-config:${cloth_config_version}+fabric"
+            localRuntime "maven.modrinth:architectury-api:${architectury_version}+fabric"
+            break
+    }
+}
