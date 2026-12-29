@@ -1,0 +1,7 @@
+{
+  "axonos_stages.requires": "Requires stage: %s",
+  "axonos_stages.toast.unlocked": "Stage unlocked!",
+  "axonos_stages.viewer.locked": "Recipe locked",
+  "axonos_stages.viewer.assign": "Assign to a stage",
+  "axonos_stages.viewer.click": "Click to choose the stages"
+}

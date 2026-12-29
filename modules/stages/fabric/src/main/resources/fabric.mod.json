@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "license": "${mod_license}",
+  "icon": "axonos_stages_icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["it.axonos.stages.fabric.AxonStagesFabric"],
+    "client": ["it.axonos.stages.fabric.AxonStagesFabricClient"],
+    "jei_mod_plugin": ["it.axonos.stages.client.viewer.StagesJeiPlugin"],
+    "rei_client": ["it.axonos.stages.client.viewer.StagesReiPlugin"]
+  },
+  "mixins": ["axonos_stages.fabric.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "${fabric_minecraft_range}",
+    "java": ">=${java_version}",
+    "fabric-api": "*",
+    "axonos_core": ">=${core_version}"
+  }
+}

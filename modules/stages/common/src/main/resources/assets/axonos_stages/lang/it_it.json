@@ -1,0 +1,7 @@
+{
+  "axonos_stages.requires": "Richiede lo stage: %s",
+  "axonos_stages.toast.unlocked": "Stage sbloccato!",
+  "axonos_stages.viewer.locked": "Ricetta bloccata",
+  "axonos_stages.viewer.assign": "Assegna a uno stage",
+  "axonos_stages.viewer.click": "Clicca per scegliere gli stage"
+}
