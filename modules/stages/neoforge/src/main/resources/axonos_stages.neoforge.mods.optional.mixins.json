@@ -1,0 +1,20 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "it.axonos.stages.neoforge.mixin.optional",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CyclopsRecipeCacheMixin",
+    "EnderIoTaskMixin",
+    "ImmersiveAssemblerMixin",
+    "MekanismRecipeLookupMixin",
+    "PneumaticFluidMachineMixin",
+    "PneumaticFluidMixerMixin",
+    "PneumaticPressureChamberMixin",
+    "PneumaticRecipeCacheMixin",
+    "PneumaticRecipeTypeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

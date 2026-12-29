@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "it.axonos.keybinds.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "axonos_keybinds.refmap.json",
+  "client": [
+    "MinecraftMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "it.axonos.stages.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "axonos_stages.refmap.json",
+  "mixins": [
+    "AbstractContainerMenuMixin",
+    "AbstractFurnaceMenuMixin",
+    "BlockEntityMixin",
+    "BlockItemMixin",
+    "BlockStateBaseMixin",
+    "BoundTickingBlockEntityMixin",
+    "CampfireBlockEntityMixin",
+    "CraftingMenuMixin",
+    "IngredientMixin",
+    "ItemStackMixin",
+    "LevelChunkMixin",
+    "MinecraftServerMixin",
+    "PlayerMixin",
+    "RecipeCacheMixin",
+    "RecipeManagerMixin",
+    "ServerLevelMixin",
+    "ServerPlayerGameModeMixin",
+    "ServerPlayerMixin",
+    "ShapelessRecipeMixin",
+    "SmithingMenuMixin",
+    "StonecutterMenuMixin"
+  ],
+  "client": [
+    "ClientPacketListenerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

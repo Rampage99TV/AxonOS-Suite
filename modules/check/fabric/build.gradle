@@ -1,0 +1,11 @@
+dependencies {
+    implementation project(path: ':core:fabric', configuration: 'namedElements')
+
+    if (axonos_test_mods.toBoolean()) {
+        modLocalRuntime "teamreborn:energy:${test_team_reborn_energy_version}"
+        modLocalRuntime "maven.modrinth:reborncore:${test_reborncore_version}"
+        modLocalRuntime "maven.modrinth:techreborn:${test_techreborn_version}"
+        modLocalRuntime "com.github.Chocohead:Fabric-ASM:${test_fabric_asm_version}"
+        modLocalRuntime "maven.modrinth:farmers-delight-refabricated:${test_farmers_delight_fabric_version}"
+    }
+}

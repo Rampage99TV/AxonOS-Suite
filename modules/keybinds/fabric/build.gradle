@@ -1,0 +1,33 @@
+
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { name = 'G4mesoft'; url = 'https://maven.g4mesoft.com/releases' } }
+        filter { includeGroupAndSubgroups 'com.g4mesoft' }
+    }
+}
+
+dependencies {
+
+    implementation project(path: ':core:fabric', configuration: 'namedElements')
+
+    modCompileOnly("com.g4mesoft:g4mespeed:${g4mespeed_version}") { transitive = false }
+    modCompileOnly("maven.modrinth:malilib:${malilib_version}") { transitive = false }
+
+
+    if (axonos_test_mods.toBoolean()) {
+        modLocalRuntime "maven.modrinth:controlling:${test_controlling_fabric_version}"
+        modLocalRuntime "maven.modrinth:searchables:${test_searchables_fabric_version}"
+        modLocalRuntime "com.g4mesoft:g4mespeed:${g4mespeed_version}"
+        modLocalRuntime "maven.modrinth:malilib:${malilib_version}"
+        modLocalRuntime "maven.modrinth:tweakeroo:${test_tweakeroo_version}"
+        modLocalRuntime "maven.modrinth:minihud:${test_minihud_version}"
+    }
+}
+
+loom {
+    mixin {
+
+        defaultRefmapName = 'axonos_keybinds.refmap.json'
+    }
+}

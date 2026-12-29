@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "it.axonos.items.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CommonHooksMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

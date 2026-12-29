@@ -1,0 +1,12 @@
+
+
+dependencies {
+
+    implementation project(path: ':core:fabric', configuration: 'namedElements')
+
+
+    if (axonos_test_mods.toBoolean()) {
+        modLocalRuntime "com.github.Chocohead:Fabric-ASM:${test_fabric_asm_version}"
+        modLocalRuntime "maven.modrinth:farmers-delight-refabricated:${test_farmers_delight_fabric_version}"
+    }
+}

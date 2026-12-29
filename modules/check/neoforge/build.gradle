@@ -1,0 +1,27 @@
+evaluationDependsOn(':core:neoforge')
+
+configurations {
+    testMods
+    runtimeClasspath.extendsFrom testMods
+}
+
+dependencies {
+    implementation project(':core:neoforge')
+
+    if (axonos_test_mods.toBoolean()) {
+        testMods "maven.modrinth:create:${test_create_version}"
+        testMods "maven.modrinth:mekanism:${test_mekanism_version}"
+        testMods "maven.modrinth:ae2:${test_ae2_version}"
+        testMods "maven.modrinth:guideme:${test_guideme_version}"
+        testMods "maven.modrinth:immersiveengineering:${test_immersive_engineering_version}"
+        testMods "maven.modrinth:farmers-delight:${test_farmers_delight_neoforge_version}"
+    }
+}
+
+neoForge {
+    mods {
+        axonos_core {
+            sourceSet project(':core:neoforge').sourceSets.main
+        }
+    }
+}

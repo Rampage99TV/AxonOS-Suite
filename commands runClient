@@ -1,0 +1,11 @@
+NeoForge
+.\gradlew.bat :modules:stages:neoforge:runClient
+.\gradlew.bat :modules:recipes:neoforge:runClient
+.\gradlew.bat :modules:loot:neoforge:runClient
+.\gradlew.bat :modules:keybinds:neoforge:runClient
+
+Fabric
+.\gradlew.bat :modules:stages:fabric:runClient
+.\gradlew.bat :modules:recipes:fabric:runClient
+.\gradlew.bat :modules:loot:fabric:runClient
+.\gradlew.bat :modules:keybinds:fabric:runClient

@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "it.axonos.items.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "AbstractVillagerMixin",
+    "ItemMixin",
+    "LootItemAccessor",
+    "LootPoolSingletonContainerMixin",
+    "MinecraftServerMixin",
+    "MobMixin",
+    "PotionBrewingMixin",
+    "RecipeManagerMixin",
+    "ReloadableServerResourcesMixin",
+    "TagLoaderMixin"
+  ],
+  "client": [
+    "CreativeModeTabsAccessor",
+    "MouseHandlerMixin",
+    "ReiEntryListMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

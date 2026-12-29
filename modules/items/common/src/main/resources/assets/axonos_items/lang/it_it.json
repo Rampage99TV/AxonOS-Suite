@@ -1,0 +1,7 @@
+{
+  "axonos_items.hint": "Alt+clic: togli dal gioco",
+  "axonos_items.hint.enable": "Alt+clic: rimetti nel gioco",
+  "axonos_items.toast.disabled": "%s disattivato",
+  "axonos_items.toast.enabled": "%s riattivato",
+  "axonos_items.toast.undo": "Annulla con /axonos items"
+}

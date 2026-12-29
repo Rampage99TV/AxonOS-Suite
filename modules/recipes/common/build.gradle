@@ -1,0 +1,33 @@
+
+
+dependencies {
+
+    compileOnly project(':core:common')
+
+    compileOnly 'net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7'
+
+
+
+    compileOnly("maven.modrinth:jei:${jei_neoforge_version}") { transitive = false }
+    compileOnly("maven.modrinth:rei:${rei_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:cloth-config:${cloth_config_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:architectury-api:${architectury_version}+neoforge") { transitive = false }
+    compileOnly("maven.modrinth:emi:${emi_version}+neoforge") { transitive = false }
+}
+
+
+dependencies {
+    testImplementation project(':core:common')
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+
+neoForge {
+    addModdingDependenciesTo(sourceSets.test)
+}
