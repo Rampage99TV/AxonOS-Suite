@@ -1,0 +1,7 @@
+dependencies {
+    implementation project(':core:fabric')
+
+    if (axonos_test_mods.toBoolean()) {
+        test_mods_fabric.split(',').each { localRuntime "maven.modrinth:${it}" }
+    }
+}

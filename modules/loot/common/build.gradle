@@ -1,0 +1,6 @@
+ 
+
+dependencies {
+     
+    compileOnly project(':core:common')
+}

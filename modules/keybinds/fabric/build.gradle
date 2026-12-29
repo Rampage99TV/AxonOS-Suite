@@ -1,0 +1,26 @@
+repositories {
+    exclusiveContent {
+        forRepository { maven { name = 'G4mesoft'; url = 'https://maven.g4mesoft.com/releases' } }
+        filter { includeGroupAndSubgroups 'com.g4mesoft' }
+    }
+}
+ 
+
+dependencies {
+     
+    implementation project(':core:fabric')
+
+    compileOnly("com.g4mesoft:g4mespeed:${g4mespeed_version}") { transitive = false }
+    compileOnly("maven.modrinth:malilib:${malilib_version}") { transitive = false }
+
+     
+    if (axonos_test_mods.toBoolean()) {
+        localRuntime "maven.modrinth:controlling:${test_controlling_fabric_version}"
+        localRuntime "maven.modrinth:searchables:${test_searchables_fabric_version}"
+        localRuntime "com.g4mesoft:g4mespeed:${g4mespeed_version}"
+        localRuntime "maven.modrinth:malilib:${malilib_version}"
+        localRuntime "maven.modrinth:tweakeroo:${test_tweakeroo_version}"
+        localRuntime "maven.modrinth:minihud:${test_minihud_version}"
+    }
+}
+
